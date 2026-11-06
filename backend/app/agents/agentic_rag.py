@@ -2,7 +2,7 @@
 import asyncio
 import logging
 import json
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from time import monotonic
 
 from langchain_core.messages import HumanMessage, SystemMessage, ToolMessage
@@ -256,7 +256,10 @@ class AgenticRAG:
         for index, item in enumerate(state.evidence.values(), 1):
             parts.append(f"[资料 {index}]\n{item.content}")
             for source in item.sources:
-                sources.setdefault(source.source, source)
+                previous = sources.get(source.source, source)
+                sources[source.source] = replace(
+                    previous, citation_ids=(*previous.citation_ids, index)
+                )
         context = "\n\n".join(parts) or "本轮检索未取得可用事实证据。"
         notes = "\n".join(dict.fromkeys(state.notes))[:2000]
         # Fresh answer messages exclude planner responses and raw tool protocol.

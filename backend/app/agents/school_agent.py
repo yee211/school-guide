@@ -42,7 +42,7 @@ class SchoolAgent:
         yield {
             "type": "done",
             "sources": [
-                {"title": source.title, "source": source.source}
+                {"title": source.title, "source": source.source, "citation_ids": list(source.citation_ids)}
                 for source in sources
             ],
         }
@@ -56,7 +56,7 @@ class SchoolAgent:
                 parts.append(event["content"])
             elif event["type"] == "done":
                 sources = [
-                    SourceInfo(title=s["title"], source=s["source"])
+                    SourceInfo(title=s["title"], source=s["source"], citation_ids=tuple(s.get("citation_ids", ())))
                     for s in event["sources"]
                 ]
 

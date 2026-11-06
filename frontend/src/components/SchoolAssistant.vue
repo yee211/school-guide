@@ -14,8 +14,7 @@ import {
   Trash2,
   X,
 } from 'lucide-vue-next'
-import { marked } from 'marked'
-import DOMPurify from 'dompurify'
+import { renderAnswer } from '../services/answerMarkdown'
 import { askSchoolAssistantStream } from '../services/chat'
 import type { ChatMessage, HistoryTurn } from '../types/chat'
 import KnowledgeExplorer from './KnowledgeExplorer.vue'
@@ -24,25 +23,11 @@ import { knowledgeModules, type KnowledgeModuleId } from '../data/knowledgeModul
 
 defineOptions({ name: 'SchoolAssistant' })
 
-marked.setOptions({
-  gfm: true,
-  breaks: true,
-})
-
-const markdownCache = new Map<string, string>()
-function renderMarkdown(content: string): string {
-  if (!content) return ''
-  const cached = markdownCache.get(content)
-  if (cached !== undefined) return cached
-  try {
-    const rawHtml = marked.parse(content) as string
-    const html = DOMPurify.sanitize(rawHtml)
-    if (markdownCache.size >= 100) markdownCache.clear()
-    markdownCache.set(content, html)
-    return html
-  } catch {
-    return DOMPurify.sanitize(content)
-  }
+function openCitation(event: MouseEvent, message: ChatMessage) {
+  const target = event.target instanceof Element ? event.target.closest<HTMLButtonElement>('button.citation') : null
+  if (!target) return
+  const source = message.sources?.find(source => source.source === target.dataset.source && source.citation_ids?.includes(Number(target.dataset.citationId)))
+  if (source) previewSource.value = source.source
 }
 
 const STORAGE_KEY = 'school_assistant_chat_history'
@@ -384,14 +369,15 @@ function handleKeydown(event: KeyboardEvent) {
               <div
                 v-else
                 class="bubble assistant-bubble markdown-body"
-                v-html="renderMarkdown(message.content)"
+                v-html="renderAnswer(message.content, message.sources)"
+                @click="openCitation($event, message)"
               ></div>
 
               <!-- 参考资料卡片 -->
               <div v-if="message.sources?.length" class="sources">
                 <span>参考资料</span>
                 <button v-for="source in message.sources" :key="source.source" class="source-chip" type="button" :aria-label="`查看资料：${source.title}`" @click="previewSource = source.source">
-                  <BookOpen :size="13" aria-hidden="true" /> {{ source.title }}
+                  <BookOpen :size="13" aria-hidden="true" /> <span v-if="source.citation_ids?.length">[{{ source.citation_ids.join(', ') }}]</span> {{ source.title }}
                 </button>
               </div>
 

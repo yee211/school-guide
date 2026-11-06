@@ -12,6 +12,7 @@ from app.services.llm_service import llm_service
 class SourceInfo:
     title: str
     source: str
+    citation_ids: tuple[int, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -53,6 +54,10 @@ class RAGService:
                 SourceInfo(
                     title=str(document.metadata.get("title", "未知资料")),
                     source=source,
+                    citation_ids=tuple(
+                        index for index, doc in enumerate(documents, 1)
+                        if str(doc.metadata.get("source", "未知来源")) == source
+                    ),
                 )
             )
 

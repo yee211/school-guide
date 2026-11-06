@@ -34,6 +34,7 @@ class ChatRequest(BaseModel):
 class SourceResponse(BaseModel):
     title: str
     source: str
+    citation_ids: list[int] = Field(default_factory=list)
 
 class ChatResponse(BaseModel):
     message: str
@@ -51,6 +52,7 @@ async def chat(request: ChatRequest) -> ChatResponse:
                 SourceResponse(
                     title=source.title,
                     source=source.source,
+                    citation_ids=list(source.citation_ids),
                 )
                 for source in result.sources
             ]

@@ -58,6 +58,19 @@ class AgentTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(len(sources), 1)
         self.assertEqual(messages[-1].content.count("[资料"), 1)
 
+    async def test_citation_ids_follow_evidence_not_deduplicated_source_order(self):
+        planner = SimpleNamespace(ainvoke=AsyncMock(side_effect=[response(call()), response()]))
+        executor = AsyncMock(return_value=ToolResult((
+            evidence("one", "same.md"),
+            evidence("two", "same.md"),
+            Evidence("three", "shared evidence", (SourceInfo("专业", "same.md"), SourceInfo("计划", "other.md"))),
+        )))
+        messages, sources = await AgenticRAG(planner, executor).prepare("专业特色")
+        self.assertEqual([(s.source, s.citation_ids) for s in sources], [
+            ("same.md", (1, 2, 3)), ("other.md", (3,)),
+        ])
+        self.assertIn("[资料 3]", messages[-1].content)
+
     async def test_no_tools_cannot_answer_from_model_memory(self):
         planner = SimpleNamespace(ainvoke=AsyncMock(return_value=response()))
         executor = AsyncMock(return_value=ToolResult((evidence(),)))
@@ -175,14 +188,17 @@ class AgentTests(unittest.IsolatedAsyncioTestCase):
 
     async def test_stream_preserves_sse_contract(self):
         from app.agents.school_agent import SchoolAgent
-        router = SimpleNamespace(prepare=AsyncMock(return_value=([AIMessage(content="evidence")], [SourceInfo("专业", "major.md")])))
+        router = SimpleNamespace(prepare=AsyncMock(return_value=([AIMessage(content="evidence")], [SourceInfo("专业", "major.md", (1, 2))])))
         async def stream(_messages):
             yield "第一段"
             yield "第二段"
         with patch("app.agents.school_agent.llm_service.stream", stream):
             events = [event async for event in SchoolAgent(router).stream("专业特色")]
         self.assertEqual([e["type"] for e in events], ["delta", "delta", "done"])
-        self.assertEqual(events[-1]["sources"], [{"title": "专业", "source": "major.md"}])
+        self.assertEqual(events[-1]["sources"], [{"title": "专业", "source": "major.md", "citation_ids": [1, 2]}])
+        with patch("app.agents.school_agent.llm_service.stream", stream):
+            result = await SchoolAgent(router).chat("专业特色")
+        self.assertEqual(result.sources[0].citation_ids, (1, 2))
 
     async def test_rewrite_preserves_mixed_original_question_for_agent(self):
         router = QueryRouter(None)

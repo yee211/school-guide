@@ -1,6 +1,7 @@
 export interface ChatSource {
   title: string
   source: string
+  citation_ids?: number[]
 }
 
 export interface ChatResponse {
