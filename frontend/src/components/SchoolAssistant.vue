@@ -5,12 +5,16 @@ import {
   BookOpen,
   Bot,
   Check,
+  ChevronRight,
   Copy,
+  LayoutGrid,
   Menu,
+  Moon,
   Plus,
   RotateCcw,
   Sparkles,
   Square,
+  Sun,
   Trash2,
   X,
 } from 'lucide-vue-next'
@@ -26,11 +30,14 @@ defineOptions({ name: 'SchoolAssistant' })
 function openCitation(event: MouseEvent, message: ChatMessage) {
   const target = event.target instanceof Element ? event.target.closest<HTMLButtonElement>('button.citation') : null
   if (!target) return
-  const source = message.sources?.find(source => source.source === target.dataset.source && source.citation_ids?.includes(Number(target.dataset.citationId)))
+  const source = message.sources?.find(
+    (source) => source.source === target.dataset.source && source.citation_ids?.includes(Number(target.dataset.citationId)),
+  )
   if (source) previewSource.value = source.source
 }
 
 const STORAGE_KEY = 'school_assistant_chat_history'
+const THEME_STORAGE_KEY = 'school_assistant_theme'
 const INITIAL_GREETING =
   '你好，我是长工小助手！你可以问我关于长沙工业学院的学校概况、专业设置、录取分数线、招生计划、学费或校园生活等问题。'
 
@@ -58,7 +65,21 @@ const messageList = ref<HTMLElement | null>(null)
 const textareaRef = ref<HTMLTextAreaElement | null>(null)
 const abortController = ref<AbortController | null>(null)
 const copiedId = ref<number | null>(null)
+const theme = ref<'light' | 'dark'>(
+  document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light',
+)
 let copyTimer: number | undefined
+
+function toggleTheme() {
+  const next = theme.value === 'dark' ? 'light' : 'dark'
+  theme.value = next
+  document.documentElement.dataset.theme = next
+  try {
+    localStorage.setItem(THEME_STORAGE_KEY, next)
+  } catch {
+    // ignore storage errors
+  }
+}
 
 // 每次请求携带的对话历史条数上限（约 5 轮），控制 token 用量
 const MAX_HISTORY = 10
@@ -69,7 +90,9 @@ onMounted(() => {
     if (saved) {
       const parsed = JSON.parse(saved) as ChatMessage[]
       if (Array.isArray(parsed) && parsed.length > 0) {
-        messages.value = parsed.filter((m) => m && ['user', 'assistant'].includes(m.role) && typeof m.content === 'string').map((m, index) => ({ ...m, id: index + 1 }))
+        messages.value = parsed
+          .filter((m) => m && ['user', 'assistant'].includes(m.role) && typeof m.content === 'string')
+          .map((m, index) => ({ ...m, id: index + 1 }))
         id = messages.value.length
         scrollToBottom()
       }
@@ -81,7 +104,11 @@ onMounted(() => {
 
 let persistTimer: number | undefined
 function persistMessages() {
-  try { localStorage.setItem(STORAGE_KEY, JSON.stringify(messages.value)) } catch { /* storage unavailable */ }
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(messages.value))
+  } catch {
+    /* storage unavailable */
+  }
 }
 watch(
   messages,
@@ -148,7 +175,11 @@ function clearChat() {
   activeModuleId.value = 'overview'
   input.value = ''
   autoResize()
-  try { localStorage.removeItem(STORAGE_KEY) } catch { /* 存储不可用时仍可新建对话 */ }
+  try {
+    localStorage.removeItem(STORAGE_KEY)
+  } catch {
+    /* 存储不可用时仍可新建对话 */
+  }
   mobileMenuOpen.value = false
 }
 
@@ -276,9 +307,9 @@ function handleKeydown(event: KeyboardEvent) {
 
 <template>
   <main class="app-shell">
-    <aside class="sidebar" :class="{ open: mobileMenuOpen }">
-      <button class="mobile-close" aria-label="关闭菜单" @click="mobileMenuOpen = false">
-        <X :size="20" />
+    <aside class="sidebar" :class="{ open: mobileMenuOpen }" aria-label="导航抽屉">
+      <button class="mobile-close" type="button" aria-label="关闭菜单" @click="mobileMenuOpen = false">
+        <X :size="20" aria-hidden="true" />
       </button>
 
       <div class="brand">
@@ -287,7 +318,8 @@ function handleKeydown(event: KeyboardEvent) {
 
       <div class="sidebar-actions">
         <button class="new-chat-btn" type="button" @click="clearChat">
-          <Plus :size="16" /> 新建对话
+          <Plus :size="18" aria-hidden="true" />
+          <span>新建对话</span>
         </button>
       </div>
 
@@ -297,7 +329,7 @@ function handleKeydown(event: KeyboardEvent) {
         <p>按模块了解学校、招生与校园生活，回答基于现有知识库资料。</p>
       </section>
 
-      <section class="quick-section">
+      <section class="quick-section" aria-label="快速了解">
         <p class="section-label">快速了解</p>
         <button
           v-for="item in knowledgeModules"
@@ -307,15 +339,17 @@ function handleKeydown(event: KeyboardEvent) {
           :aria-pressed="showKnowledge && activeModuleId === item.id"
           @click="selectModule(item.id)"
         >
-          <component :is="item.icon" :size="18" />
+          <component :is="item.icon" :size="18" aria-hidden="true" />
           <span>{{ item.label }}</span>
-          <span class="quick-arrow">↗</span>
+          <ChevronRight :size="16" class="quick-arrow" aria-hidden="true" />
         </button>
       </section>
 
       <div class="sidebar-footer">
-        <span class="status-dot"></span>
-        <span>基于校园知识库回答</span>
+        <div class="sidebar-status-pill">
+          <span class="status-dot" aria-hidden="true"></span>
+          <span>基于校园知识库回答</span>
+        </div>
       </div>
     </aside>
 
@@ -323,28 +357,46 @@ function handleKeydown(event: KeyboardEvent) {
 
     <section class="chat-panel">
       <header class="topbar">
-        <button class="menu-button" aria-label="打开菜单" @click="mobileMenuOpen = true">
-          <Menu :size="21" />
+        <button class="menu-button" type="button" aria-label="打开菜单" @click="mobileMenuOpen = true">
+          <Menu :size="20" aria-hidden="true" />
         </button>
         <div class="assistant-title">
-          <div class="avatar"><Bot :size="21" /></div>
+          <div class="avatar"><Bot :size="20" aria-hidden="true" /></div>
           <div>
             <strong>长工小助手</strong>
-            <span><i></i> 在线</span>
+            <span><i aria-hidden="true"></i> 在线</span>
           </div>
         </div>
         <div class="topbar-right">
-          <button v-if="!showKnowledge" class="topbar-action-btn" type="button" @click="selectModule(activeModuleId)">知识分类</button>
+          <button v-if="!showKnowledge" class="topbar-action-btn" type="button" @click="selectModule(activeModuleId)">
+            <LayoutGrid :size="15" aria-hidden="true" />
+            <span>知识分类</span>
+          </button>
           <button
             v-if="messages.length > 0"
-            class="topbar-action-btn"
+            class="topbar-action-btn danger"
+            type="button"
             title="清空对话"
             aria-label="清空对话"
             @click="clearChat"
           >
-            <Trash2 :size="15" /> 清空
+            <Trash2 :size="15" aria-hidden="true" />
+            <span>清空</span>
           </button>
-          <div class="topbar-tag"><Sparkles :size="14" /> AI 智能问答</div>
+          <button
+            class="icon-btn"
+            type="button"
+            :aria-label="theme === 'dark' ? '切换为浅色主题' : '切换为深色主题'"
+            :title="theme === 'dark' ? '切换为浅色主题' : '切换为深色主题'"
+            @click="toggleTheme"
+          >
+            <Sun v-if="theme === 'dark'" :size="18" aria-hidden="true" />
+            <Moon v-else :size="18" aria-hidden="true" />
+          </button>
+          <div class="topbar-tag">
+            <Sparkles :size="14" aria-hidden="true" />
+            <span>AI 智能问答</span>
+          </div>
         </div>
       </header>
 
@@ -362,7 +414,7 @@ function handleKeydown(event: KeyboardEvent) {
 
         <template v-else>
           <article v-for="(message, index) in messages" :key="message.id" class="message" :class="message.role">
-            <div v-if="message.role === 'assistant'" class="message-avatar"><Bot :size="18" /></div>
+            <div v-if="message.role === 'assistant'" class="message-avatar"><Bot :size="18" aria-hidden="true" /></div>
             <div class="message-body">
               <!-- 用户消息展示纯文本，助手消息展示 Markdown 富文本 -->
               <div v-if="message.role === 'user'" class="bubble user-bubble">{{ message.content }}</div>
@@ -376,8 +428,17 @@ function handleKeydown(event: KeyboardEvent) {
               <!-- 参考资料卡片 -->
               <div v-if="message.sources?.length" class="sources">
                 <span>参考资料</span>
-                <button v-for="source in message.sources" :key="source.source" class="source-chip" type="button" :aria-label="`查看资料：${source.title}`" @click="previewSource = source.source">
-                  <BookOpen :size="13" aria-hidden="true" /> <span v-if="source.citation_ids?.length">[{{ source.citation_ids.join(', ') }}]</span> {{ source.title }}
+                <button
+                  v-for="source in message.sources"
+                  :key="source.source"
+                  class="source-chip"
+                  type="button"
+                  :aria-label="`查看资料：${source.title}`"
+                  @click="previewSource = source.source"
+                >
+                  <BookOpen :size="13" aria-hidden="true" />
+                  <span v-if="source.citation_ids?.length">[{{ source.citation_ids.join(', ') }}]</span>
+                  {{ source.title }}
                 </button>
               </div>
 
@@ -389,8 +450,8 @@ function handleKeydown(event: KeyboardEvent) {
                   :title="copiedId === message.id ? '已复制' : '复制回答'"
                   @click="copyMessage(message.content, message.id)"
                 >
-                  <Check v-if="copiedId === message.id" :size="13" />
-                  <Copy v-else :size="13" />
+                  <Check v-if="copiedId === message.id" :size="13" aria-hidden="true" />
+                  <Copy v-else :size="13" aria-hidden="true" />
                   <span>{{ copiedId === message.id ? '已复制' : '复制' }}</span>
                 </button>
 
@@ -401,16 +462,16 @@ function handleKeydown(event: KeyboardEvent) {
                   title="重新生成回答"
                   @click="regenerateLast"
                 >
-                  <RotateCcw :size="13" />
+                  <RotateCcw :size="13" aria-hidden="true" />
                   <span>重新生成</span>
                 </button>
               </div>
             </div>
           </article>
 
-          <article v-if="loading" class="message assistant">
-            <div class="message-avatar"><Bot :size="18" /></div>
-            <div class="bubble typing"><span></span><span></span><span></span></div>
+          <article v-if="loading && messages[messages.length - 1]?.role !== 'assistant'" class="message assistant">
+            <div class="message-avatar"><Bot :size="18" aria-hidden="true" /></div>
+            <div class="typing" role="status" aria-label="正在思考"><span></span><span></span><span></span></div>
           </article>
         </template>
       </div>
@@ -437,7 +498,7 @@ function handleKeydown(event: KeyboardEvent) {
             title="停止生成"
             @click="stopGeneration"
           >
-            <Square :size="16" />
+            <Square :size="16" aria-hidden="true" />
           </button>
           <button
             v-else
@@ -448,10 +509,10 @@ function handleKeydown(event: KeyboardEvent) {
             title="发送消息"
             @click="sendMessage()"
           >
-            <ArrowUp :size="20" />
+            <ArrowUp :size="20" aria-hidden="true" />
           </button>
         </div>
-        <p>内容由 AI 生成，重要信息请以学校官方发布为准</p>
+        <p class="composer-disclaimer">内容由 AI 生成，重要信息请以学校官方发布为准</p>
       </footer>
     </section>
     <SourcePreview v-if="previewSource" :key="previewSource" :source="previewSource" @close="previewSource = null" />
