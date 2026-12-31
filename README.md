@@ -215,7 +215,7 @@ python -m scripts.evaluate_retrieval       # 检索指标评测 (Recall, MRR, ND
 
 ## 🤝 贡献与反馈
 
-欢迎提交 Pull Request 或创建 Issue！如果有任何改进建议、Bug 反馈或新功能想法，请随时参与贡献。
+欢迎提交 Pull Request 或创建 Issue！参与前请先阅读 [贡献指南 (CONTRIBUTING.md)](CONTRIBUTING.md)，了解 Issue 规范、分支与提交约定以及提交前离线测试命令。
 
 ## 📜 许可证
 
